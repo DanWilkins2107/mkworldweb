@@ -1,0 +1,157 @@
+/* ===== Christmas theme =====
+   Self-contained seasonal layer on top of index.css / App.css.
+   To switch off after the holidays, remove the import in main.tsx. */
+
+:root {
+  --xmas-red: #d4142a;
+  --xmas-green: #1f8f4a;
+  --xmas-green-dark: #146b35;
+  --xmas-gold: #ffcf3f;
+  --xmas-snow: #ffffff;
+}
+
+/* Wintry sky with a snowy ground line */
+body {
+  background:
+    radial-gradient(
+      ellipse 60% 30% at 15% 12%,
+      rgba(255, 255, 255, 0.85),
+      rgba(255, 255, 255, 0) 70%
+    ),
+    radial-gradient(
+      ellipse 50% 25% at 85% 22%,
+      rgba(255, 255, 255, 0.7),
+      rgba(255, 255, 255, 0) 70%
+    ),
+    linear-gradient(180deg, #3f8fd6 0%, #8fcbf2 45%, #dff3ff 80%, #ffffff 100%);
+  background-attachment: fixed;
+}
+
+/* Falling snow — fixed overlay, never intercepts clicks */
+body::after {
+  content: "";
+  position: fixed;
+  inset: -100px 0 0;
+  pointer-events: none;
+  z-index: 9999;
+  background-image:
+    radial-gradient(3px 3px at 20px 30px, var(--xmas-snow) 50%, transparent 51%),
+    radial-gradient(2px 2px at 90px 120px, var(--xmas-snow) 50%, transparent 51%),
+    radial-gradient(4px 4px at 160px 60px, rgba(255, 255, 255, 0.9) 50%, transparent 51%),
+    radial-gradient(2px 2px at 230px 180px, var(--xmas-snow) 50%, transparent 51%),
+    radial-gradient(3px 3px at 60px 210px, rgba(255, 255, 255, 0.8) 50%, transparent 51%),
+    radial-gradient(5px 5px at 130px 250px, rgba(255, 255, 255, 0.7) 50%, transparent 51%),
+    radial-gradient(2px 2px at 270px 90px, var(--xmas-snow) 50%, transparent 51%);
+  background-size: 300px 300px;
+  opacity: 0.85;
+  animation: xmas-snowfall 14s linear infinite;
+}
+
+@keyframes xmas-snowfall {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 60px 300px;
+  }
+}
+
+/* String of fairy lights across the top of the page */
+body::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 26px;
+  pointer-events: none;
+  z-index: 5;
+  background:
+    radial-gradient(circle at 20px 16px, var(--xmas-red) 5px, transparent 6px) 0 0 / 160px 26px,
+    radial-gradient(circle at 60px 18px, var(--xmas-gold) 5px, transparent 6px) 0 0 / 160px 26px,
+    radial-gradient(circle at 100px 16px, var(--xmas-green) 5px, transparent 6px) 0 0 / 160px 26px,
+    radial-gradient(circle at 140px 18px, #2891ff 5px, transparent 6px) 0 0 / 160px 26px,
+    radial-gradient(ellipse 80px 10px at 40px 0, transparent 9px, #23364a 10px, transparent 11px) 0 0 / 80px 26px;
+  animation: xmas-twinkle 1.6s steps(2, jump-none) infinite;
+}
+
+@keyframes xmas-twinkle {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.45) saturate(1.2);
+  }
+}
+
+/* Overrides below are prefixed with `body` so they beat component CSS
+   that loads after this file. */
+
+/* Title: green drop, Santa hat perched on the first letter */
+body .site-header {
+  padding-top: 44px;
+}
+
+body .site-header h1 {
+  position: relative;
+  text-shadow:
+    -3px 0 0 var(--stroke),
+    3px 0 0 var(--stroke),
+    0 -3px 0 var(--stroke),
+    0 3px 0 var(--stroke),
+    -3px -3px 0 var(--stroke),
+    3px -3px 0 var(--stroke),
+    -3px 3px 0 var(--stroke),
+    3px 3px 0 var(--stroke),
+    0 8px 0 var(--xmas-green-dark),
+    0 12px 24px rgba(13, 27, 42, 0.35);
+}
+
+body .site-header h1::before {
+  content: "";
+  position: absolute;
+  left: -0.32em;
+  top: -0.5em;
+  width: 0.95em;
+  height: 0.8em;
+  transform: rotate(-22deg);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100'%3E%3Cpath d='M14 78 C30 40 56 14 92 18 C104 20 110 34 104 52 C98 40 86 36 76 44 C66 54 70 70 72 78 Z' fill='%23d4142a' stroke='%230d1b2a' stroke-width='5' stroke-linejoin='round'/%3E%3Crect x='6' y='70' width='76' height='20' rx='10' fill='%23fff' stroke='%230d1b2a' stroke-width='5'/%3E%3Ccircle cx='104' cy='56' r='11' fill='%23fff' stroke='%230d1b2a' stroke-width='5'/%3E%3C/svg%3E")
+    no-repeat center / contain;
+  pointer-events: none;
+}
+
+/* Candy-cane primary buttons */
+body .btn-primary {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.22) 0 10px,
+      rgba(255, 255, 255, 0) 10px 20px
+    ),
+    linear-gradient(180deg, #ff5566 0%, var(--xmas-red) 55%, var(--mk-red-dark) 100%);
+}
+
+/* Festive tournament banner: snowy card with a holly-green trim */
+body .tournament-banner {
+  background: linear-gradient(180deg, #ffffff 0%, #eef8ff 100%);
+  box-shadow:
+    inset 0 0 0 5px var(--xmas-green),
+    inset 0 0 0 8px #fff,
+    0 6px 0 rgba(13, 27, 42, 0.2),
+    0 12px 22px rgba(13, 27, 42, 0.18);
+}
+
+body .tournament-week-label::before {
+  content: "🎄 ";
+}
+
+body .tournament-week-label::after {
+  content: " 🎁";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after,
+  body::before {
+    animation: none;
+  }
+}
