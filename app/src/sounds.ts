@@ -16,9 +16,8 @@ export function primeAudio() {
 // long with a wobble.
 export function playSadTrombone() {
   if (!ctx) return;
-  // The trombone takes priority: duck the music and cut any HO HO HO.
+  // The trombone takes priority: duck the music (shouts included).
   christmasMusic.duck(3.3);
-  window.speechSynthesis?.cancel();
   const notes: [freq: number, dur: number][] = [
     [392.0, 0.42], // G4
     [370.0, 0.42], // F#4

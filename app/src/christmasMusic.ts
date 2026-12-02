@@ -1,10 +1,11 @@
 // Synthesised brainrot Christmas hardstyle. No audio files: everything is
 // generated with the Web Audio API. Melodies are public-domain carols
 // (Jingle Bells, Deck the Halls). Each loop: scratch-in intro, drop, tape
-// stop + one-bar build, DONG, second drop. Every loop goes up a semitone
-// and gets faster. Sleigh bells all the way through, and random old-YouTube
-// interruptions (air horn, scratch, vine boom, slide whistle, boing, bonk,
-// giant bell, shouted nonsense) fire during the drops, with a zoom-punch.
+// stop + one-bar build, church bell, second drop. Every loop goes up a
+// semitone and gets faster. Sleigh bells all the way through, and random
+// old-YouTube interruptions (air horn, scratch, vine boom, slide whistle,
+// boing, bonk, shouted nonsense) fire during the drops, with a zoom-punch.
+// Shouts are small espeak-ng samples in public/sfx.
 
 type Note = [midi: number, beats: number];
 type Tune = { melody: Note[]; roots: number[] };
@@ -42,7 +43,6 @@ type Sfx =
   | "boom"
   | "bells"
   | "hoHoHo"
-  | "dong"
   | "slideWhistle"
   | "boing"
   | "bonk"
@@ -53,7 +53,6 @@ const RANDOM_SFX: Sfx[] = [
   "boom",
   "bells",
   "hoHoHo",
-  "dong",
   "slideWhistle",
   "boing",
   "bonk",
@@ -61,21 +60,15 @@ const RANDOM_SFX: Sfx[] = [
   "shout",
 ];
 
-// [text, pitch, rate] for the browser speech synth
-const SHOUTS: [string, number, number][] = [
-  ["Bruh", 0.1, 0.7],
-  ["Oof", 0.5, 1],
-  ["Merry Rizzmas", 1, 1.3],
-  ["Skibidi sleigh", 1.6, 1.4],
-  ["Ho ho ho", 2, 1.8],
-  ["Jingle bells, jingle bells", 2, 2],
-  ["Sheesh", 1.2, 0.6],
-];
+// Voice samples in public/sfx/<name>.mp3
+const SHOUTS = ["bruh", "oof", "rizzmas", "skibidi", "chipmunk", "jingle", "sheesh"];
+const VOICES = [...SHOUTS, "hohoho"];
 
 export class ChristmasMusic {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private voices = new Map<string, AudioBuffer>();
   private dist: Float32Array<ArrayBuffer> | null = null;
   private timers: number[] = [];
   private loopTimer: number | null = null;
@@ -99,6 +92,7 @@ export class ChristmasMusic {
     this.master.connect(comp);
     this.noise ??= this.makeNoise();
     this.dist ??= this.makeCurve(6);
+    void this.loadVoices();
     this.level = 0;
     this.scheduleLoop(this.ctx.currentTime + 0.1);
   }
@@ -108,7 +102,6 @@ export class ChristmasMusic {
     this.loopTimer = null;
     this.timers.forEach((id) => window.clearTimeout(id));
     this.timers = [];
-    window.speechSynthesis?.cancel();
     document.documentElement.classList.remove("xmas-punch");
     if (this.ctx && this.master) {
       const m = this.master;
@@ -156,12 +149,11 @@ export class ChristmasMusic {
     this.sfx("hoHoHo", t);
     t = this.build(t, beat);
 
-    // Drop 2: the big DONG
+    // Drop 2: church bell, with the first bar's drums dropped so it rings
     this.dong(t);
-    this.sfx("boom", t);
     this.sfx("bells", t);
     this.punch(t);
-    t = this.drop(DECK_THE_HALLS, t, beat, tr);
+    t = this.drop(DECK_THE_HALLS, t, beat, tr, true);
     this.sfx("shout", t - bar);
 
     this.level = (this.level + 1) % MAX_LEVEL;
@@ -169,7 +161,7 @@ export class ChristmasMusic {
     this.loopTimer = window.setTimeout(() => this.scheduleLoop(t), delayMs);
   }
 
-  private drop(tune: Tune, start: number, beat: number, tr: number) {
+  private drop(tune: Tune, start: number, beat: number, tr: number, quietFirstBar = false) {
     let t = start;
     for (const [midi, beats] of tune.melody) {
       this.lead(freq(midi + 12 + tr), t, beats * beat * 0.92);
@@ -177,7 +169,7 @@ export class ChristmasMusic {
     }
     tune.roots.forEach((root, b) => {
       const b0 = start + b * 4 * beat;
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 4 && !(quietFirstBar && b === 0); i++) {
         const on = b0 + i * beat;
         this.kick(on, freq(root + tr));
         this.reverseBass(on + beat / 2, freq(root + 12 + tr), beat / 2);
@@ -328,14 +320,12 @@ export class ChristmasMusic {
     if (kind === "scratch") this.scratch(t);
     if (kind === "boom") this.boom(t);
     if (kind === "bells") this.sleighBells(t);
-    if (kind === "hoHoHo") this.say(t, "Ho! Ho! Ho!", 0.2, 0.8);
-    if (kind === "dong") this.dong(t);
+    if (kind === "hoHoHo") this.say(t, "hohoho");
     if (kind === "slideWhistle") this.slideWhistle(t);
     if (kind === "boing") this.boing(t);
     if (kind === "bonk") this.bonk(t);
     if (kind === "shout") {
-      const [text, pitch, rate] = SHOUTS[Math.floor(Math.random() * SHOUTS.length)];
-      this.say(t, text, pitch, rate);
+      this.say(t, SHOUTS[Math.floor(Math.random() * SHOUTS.length)]);
     }
   }
 
@@ -357,37 +347,43 @@ export class ChristmasMusic {
     this.noiseHit(t, "highpass", 9000, 0.1 * vol, 0.03);
   }
 
-  // Huge church bell: inharmonic partials with a long ring
+  // Church bell. Real bells ring with a characteristic set of partials
+  // relative to the "nominal" (hum an octave below the prime, a minor-third
+  // "tierce", etc.); each is a slightly detuned pair so it shimmers, and the
+  // low partials ring longest.
   private dong(t: number) {
     const ctx = this.ctx!;
-    const base = 98; // G2
+    const nominal = 523.25; // C5
     const partials: [ratio: number, vol: number, decay: number][] = [
-      [0.5, 0.5, 6],
-      [1, 0.6, 5],
-      [1.19, 0.35, 4],
-      [1.56, 0.25, 3],
-      [2, 0.3, 3],
-      [2.51, 0.18, 2],
-      [2.66, 0.15, 2],
-      [3.01, 0.12, 1.5],
-      [4.1, 0.08, 1],
+      [0.25, 0.3, 7], // hum
+      [0.5, 0.35, 6], // prime
+      [0.6, 0.4, 5], // tierce
+      [0.75, 0.2, 4], // quint
+      [1, 0.5, 4.5], // nominal
+      [1.25, 0.22, 2.5],
+      [1.5, 0.18, 2],
+      [2, 0.14, 1.5],
+      [2.52, 0.1, 1],
+      [3.01, 0.07, 0.7],
     ];
     const out = ctx.createGain();
-    out.gain.value = 0.9;
+    out.gain.value = 0.55;
     out.connect(this.out());
     for (const [ratio, vol, decay] of partials) {
-      const osc = ctx.createOscillator();
-      osc.type = "sine";
-      osc.frequency.value = base * ratio;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
-      osc.connect(g).connect(out);
-      osc.start(t);
-      osc.stop(t + decay + 0.05);
+      for (const detuneHz of [-0.6, 0.6]) {
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.value = nominal * ratio + detuneHz;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+        osc.connect(g).connect(out);
+        osc.start(t);
+        osc.stop(t + decay + 0.05);
+      }
     }
-    this.noiseHit(t, "bandpass", 2500, 0.5, 0.06); // the clang of the strike
+    this.noiseHit(t, "highpass", 3000, 0.35, 0.03); // clapper strike
   }
 
   private slideWhistle(t: number) {
@@ -553,16 +549,34 @@ export class ChristmasMusic {
     }
   }
 
-  // Shouted words via the browser's speech synth, timed to `t`
-  private say(t: number, text: string, pitch: number, rate: number) {
-    if (!("speechSynthesis" in window)) return;
-    this.at(t, () => {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.pitch = pitch;
-      u.rate = rate;
-      window.speechSynthesis.speak(u);
+  // Play a voice sample. Looked up just before `t`, since the samples load
+  // after the first loop is scheduled; skipped if still not loaded.
+  private say(t: number, name: string) {
+    this.at(t - 0.2, () => {
+      const buf = this.voices.get(name);
+      if (!buf || !this.master) return;
+      const ctx = this.ctx!;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const g = ctx.createGain();
+      g.gain.value = 1.1;
+      src.connect(g).connect(this.master);
+      src.start(Math.max(t, ctx.currentTime));
     });
+  }
+
+  private async loadVoices() {
+    const ctx = this.ctx!;
+    await Promise.all(
+      VOICES.filter((n) => !this.voices.has(n)).map(async (name) => {
+        try {
+          const res = await fetch(`/sfx/${name}.mp3`);
+          this.voices.set(name, await ctx.decodeAudioData(await res.arrayBuffer()));
+        } catch {
+          // A missing sample just means that shout is skipped.
+        }
+      }),
+    );
   }
 
   // Old-YouTube zoom-in "jump cut" on the page
