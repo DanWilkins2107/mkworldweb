@@ -484,13 +484,12 @@ function TrackTimesList({
     const trackBySlug = new Map(TRACKS.map((t) => [t.slug, t]));
 
     if (includePbs) {
-      // Show the whole track list, in track-list order, including tracks
+      // Show the whole track list, alphabetically, including tracks
       // the player has not done yet (shown with no time).
       return TRACKS.map((track) => buildRow(track.slug, track.displayName));
     }
 
-    // Tournament-only: show the tracks played so far, ordered by the week
-    // they came up in.
+    // Tournament-only: show the tracks played so far, alphabetically.
     const weeks = Object.entries(tournament.weeks)
       .map(([week, w]) => ({ week: Number(week), trackSlug: w?.trackSlug }))
       .filter((w): w is { week: number; trackSlug: string } =>
@@ -505,7 +504,7 @@ function TrackTimesList({
       const row = buildRow(track.slug, track.displayName);
       if (row.ms !== null) out.push(row);
     }
-    return out;
+    return out.sort((a, b) => a.displayName.localeCompare(b.displayName));
   }, [playerId, players, tournament, times, personalBests, includePbs]);
 
   return (

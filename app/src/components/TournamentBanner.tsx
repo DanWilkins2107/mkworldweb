@@ -5,12 +5,14 @@ import { useTournament } from "../db/tournament";
 import { TRACKS } from "../tracks";
 import { AddPlayerModal } from "./AddPlayerModal";
 import { SubmitTimeModal } from "./SubmitTimeModal";
+import { TracksRemainingModal } from "./TracksRemainingModal";
 import "./TournamentBanner.css";
 
 export function TournamentBanner() {
   const tournament = useTournament();
   const [addOpen, setAddOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
+  const [remainingOpen, setRemainingOpen] = useState(false);
   const [players, setPlayers] = useState<Player[]>([]);
   const [weekTimes, setWeekTimes] = useState<WeekTimes>({});
 
@@ -69,6 +71,15 @@ export function TournamentBanner() {
     ? TRACKS.find((t) => t.slug === week.trackSlug)
     : undefined;
 
+  // Only weeks up to the current one count as raced, so a pre-picked next
+  // track isn't given away.
+  const raced = new Set(
+    Object.entries(tournament.weeks)
+      .filter(([w]) => Number(w) <= tournament.currentWeek)
+      .map(([, w]) => w?.trackSlug),
+  );
+  const remaining = TRACKS.filter((t) => !raced.has(t.slug));
+
   return (
     <>
       <section className="tournament-banner tournament-banner-in-progress">
@@ -94,6 +105,13 @@ export function TournamentBanner() {
           >
             Submit a time
           </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setRemainingOpen(true)}
+          >
+            Tracks remaining ({remaining.length})
+          </button>
         </div>
       </section>
       {submitOpen && (
@@ -102,6 +120,12 @@ export function TournamentBanner() {
           players={players}
           existingTimes={weekTimes}
           onClose={() => setSubmitOpen(false)}
+        />
+      )}
+      {remainingOpen && (
+        <TracksRemainingModal
+          tracks={remaining}
+          onClose={() => setRemainingOpen(false)}
         />
       )}
     </>

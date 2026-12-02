@@ -1,6 +1,7 @@
 export type Track = { slug: string; displayName: string };
 
-export const TRACKS: Track[] = [
+// Sorted alphabetically so every on-screen track list is A–Z.
+export const TRACKS: Track[] = ([
   { slug: "mario-bros-circuit", displayName: "Mario Bros. Circuit" },
   { slug: "crown-city", displayName: "Crown City" },
   { slug: "whistlestop-summit", displayName: "Whistlestop Summit" },
@@ -31,7 +32,9 @@ export const TRACKS: Track[] = [
   { slug: "mario-circuit", displayName: "Mario Circuit" },
   { slug: "peach-stadium", displayName: "Peach Stadium" },
   { slug: "rainbow-road", displayName: "Rainbow Road" },
-];
+] satisfies Track[]).sort((a, b) =>
+  a.displayName.localeCompare(b.displayName),
+);
 
 export function isValidTrackSlug(slug: string): boolean {
   return TRACKS.some((t) => t.slug === slug);

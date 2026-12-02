@@ -64,6 +64,38 @@
   margin-top: 14px;
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.tracks-remaining-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  max-height: 60vh;
+  overflow-y: auto;
+  text-align: center;
+}
+
+.tracks-remaining-list li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.tracks-remaining-list img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 2px solid var(--stroke);
+  border-radius: 10px;
+  background: #fff;
 }
 
 .tournament-banner-finished {
