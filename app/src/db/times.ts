@@ -189,3 +189,8 @@ export function getCompletedWeeks(
   }
   return completed;
 }
+
+// True if `ms` is the outright or joint fastest against everyone else's times.
+export function isFastest(ms: number, others: (number | undefined)[]): boolean {
+  return others.every((o) => o === undefined || ms <= o);
+}

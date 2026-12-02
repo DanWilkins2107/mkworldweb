@@ -19,7 +19,8 @@ import {
   type Medal,
   type MedalGroup,
 } from "../db/records";
-import { formatTime, parseMaskedTime, useTimes } from "../db/times";
+import { formatTime, isFastest, parseMaskedTime, useTimes } from "../db/times";
+import { playSadTrombone, primeAudio } from "../sounds";
 import { useTournament } from "../db/tournament";
 import { TRACKS, isValidTrackSlug } from "../tracks";
 import "./AddPlayerModal.css";
@@ -558,6 +559,9 @@ function SubmitPbModal({
   initialMs?: number;
   onClose: () => void;
 }) {
+  const tournament = useTournament();
+  const times = useTimes();
+  const personalBests = usePersonalBests();
   const [trackSlug, setTrackSlug] = useState<string>(lockedTrackSlug ?? "");
   const [playerId, setPlayerId] = useState<string>(initialPlayerId ?? "");
   const [timeText, setTimeText] = useState<string>(
@@ -593,8 +597,18 @@ function SubmitPbModal({
     if (!canSubmit || !parsed || !parsed.ok) return;
     setSubmitting(true);
     setError(null);
+    primeAudio();
+    const others =
+      tournament && times && personalBests
+        ? players
+            .filter((p) => p.id !== playerId)
+            .map((p) =>
+              getBestTimeForTrack(trackSlug, p.id, tournament, times, personalBests),
+            )
+        : [];
     try {
       await setPersonalBest(trackSlug, playerId, parsed.ms);
+      if (!isFastest(parsed.ms, others)) playSadTrombone();
       onClose();
     } catch (err) {
       setSubmitting(false);
