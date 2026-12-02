@@ -211,23 +211,3 @@ body .tournament-week-label::after {
     animation: none;
   }
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  /* Old-YouTube zoom-in jump cut, triggered by the music's sound effects.
-     Modals are skipped so a transformed ancestor doesn't shift them. */
-  html.xmas-punch #root > :not(.modal-backdrop) {
-    animation: xmas-punch 0.35s ease-out;
-  }
-}
-
-@keyframes xmas-punch {
-  0% {
-    transform: scale(1);
-  }
-  15% {
-    transform: scale(1.08) rotate(-1.5deg);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
