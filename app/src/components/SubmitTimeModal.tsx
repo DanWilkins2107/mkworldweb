@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   deleteTime,
   formatTime,
+  isFastest,
   parseMaskedTime,
   setTime,
   type WeekTimes,
 } from "../db/times";
 import type { Player } from "../db/players";
+import { playSadTrombone, primeAudio } from "../sounds";
 import "./SubmitTimeModal.css";
 
 type Props = {
@@ -92,8 +94,13 @@ export function SubmitTimeModal({
     if (!canSubmit || !parsed || !parsed.ok) return;
     setSubmitting(true);
     setError(null);
+    primeAudio();
+    const others = Object.entries(existingTimes)
+      .filter(([id]) => id !== playerId)
+      .map(([, ms]) => ms);
     try {
       await setTime(week, playerId, parsed.ms);
+      if (!isFastest(parsed.ms, others)) playSadTrombone();
       onClose();
     } catch (err) {
       setSubmitting(false);
