@@ -1,17 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { ChristmasMusic } from "../christmasMusic";
+import { useEffect, useState } from "react";
+import { christmasMusic } from "../christmasMusic";
 
 // Browsers block autoplay, so music only starts from a tap.
 export function MusicToggle() {
-  const music = useRef<ChristmasMusic | null>(null);
   const [on, setOn] = useState(false);
 
-  useEffect(() => () => music.current?.stop(), []);
+  useEffect(() => () => christmasMusic.stop(), []);
 
   function toggle() {
-    music.current ??= new ChristmasMusic();
-    if (on) music.current.stop();
-    else music.current.start();
+    if (on) christmasMusic.stop();
+    else christmasMusic.start();
     setOn(!on);
   }
 
