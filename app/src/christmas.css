@@ -27,33 +27,88 @@ body {
   background-attachment: fixed;
 }
 
-/* Falling snow — fixed overlay, never intercepts clicks */
+/* Light snow in the background: two slow layers behind the content for
+   depth, plus soft drifts along the bottom of the screen. */
+html::before,
 body::after {
   content: "";
   position: fixed;
-  inset: -100px 0 0;
+  inset: 0;
   pointer-events: none;
-  z-index: 9999;
-  background-image:
-    radial-gradient(3px 3px at 20px 30px, var(--xmas-snow) 50%, transparent 51%),
-    radial-gradient(2px 2px at 90px 120px, var(--xmas-snow) 50%, transparent 51%),
-    radial-gradient(4px 4px at 160px 60px, rgba(255, 255, 255, 0.9) 50%, transparent 51%),
-    radial-gradient(2px 2px at 230px 180px, var(--xmas-snow) 50%, transparent 51%),
-    radial-gradient(3px 3px at 60px 210px, rgba(255, 255, 255, 0.8) 50%, transparent 51%),
-    radial-gradient(5px 5px at 130px 250px, rgba(255, 255, 255, 0.7) 50%, transparent 51%),
-    radial-gradient(2px 2px at 270px 90px, var(--xmas-snow) 50%, transparent 51%);
-  background-size: 300px 300px;
-  opacity: 0.85;
-  animation: xmas-snowfall 14s linear infinite;
+  z-index: 0;
 }
 
-@keyframes xmas-snowfall {
+/* Content sits above the snow layers */
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+/* Far layer: tiny, faint, slow */
+html::before {
+  background-image:
+    radial-gradient(circle at 30px 40px, rgba(255, 255, 255, 0.7) 1.5px, transparent 2px),
+    radial-gradient(circle at 110px 150px, rgba(255, 255, 255, 0.6) 1px, transparent 1.5px),
+    radial-gradient(circle at 190px 70px, rgba(255, 255, 255, 0.7) 1.5px, transparent 2px),
+    radial-gradient(circle at 70px 200px, rgba(255, 255, 255, 0.5) 1px, transparent 1.5px),
+    radial-gradient(circle at 160px 230px, rgba(255, 255, 255, 0.6) 1.5px, transparent 2px);
+  background-size: 220px 260px;
+  animation: xmas-snow-far 40s linear infinite;
+}
+
+/* Near layer: bigger, soft-edged flakes that sway as they fall */
+body::after {
+  background-image:
+    radial-gradient(circle at 40px 60px, rgba(255, 255, 255, 0.85) 2px, transparent 4px),
+    radial-gradient(circle at 200px 30px, rgba(255, 255, 255, 0.7) 3px, transparent 5px),
+    radial-gradient(circle at 300px 220px, rgba(255, 255, 255, 0.8) 2px, transparent 4px),
+    radial-gradient(circle at 120px 300px, rgba(255, 255, 255, 0.6) 3px, transparent 6px),
+    radial-gradient(circle at 330px 120px, rgba(255, 255, 255, 0.75) 2px, transparent 4px);
+  background-size: 380px 380px;
+  animation: xmas-snow-near 22s linear infinite;
+}
+
+@keyframes xmas-snow-far {
   from {
     background-position: 0 0;
   }
   to {
-    background-position: 60px 300px;
+    background-position: 40px 520px;
   }
+}
+
+@keyframes xmas-snow-near {
+  0% {
+    background-position: 0 0;
+  }
+  25% {
+    background-position: 30px 95px;
+  }
+  50% {
+    background-position: -10px 190px;
+  }
+  75% {
+    background-position: 25px 285px;
+  }
+  100% {
+    background-position: 0 380px;
+  }
+}
+
+/* Snow drifts along the bottom edge */
+html::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 70px;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 160px 46px at 80px 70px, #fff 98%, transparent) 0 0 / 260px 70px repeat-x,
+    radial-gradient(ellipse 200px 36px at 200px 70px, rgba(255, 255, 255, 0.85) 98%, transparent) 0 0 / 340px 70px repeat-x;
+  filter: drop-shadow(0 -2px 3px rgba(40, 90, 140, 0.15));
 }
 
 /* String of fairy lights across the top of the page */
@@ -150,6 +205,7 @@ body .tournament-week-label::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html::before,
   body::after,
   body::before {
     animation: none;
