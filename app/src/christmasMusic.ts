@@ -1,9 +1,10 @@
 // Synthesised brainrot Christmas hardstyle. No audio files: everything is
 // generated with the Web Audio API. Melodies are public-domain carols
-// (Jingle Bells, Deck the Halls). Each loop: scratch-in intro, drop, build,
-// "HO HO HO", second drop. Every loop goes up a semitone and gets faster.
-// Random old-YouTube interruptions (air horn, record scratch, vine boom,
-// sleigh-bell runs, HO HO HO) fire during the drops, with a zoom-punch.
+// (Jingle Bells, Deck the Halls). Each loop: scratch-in intro, drop, tape
+// stop + one-bar build, DONG, second drop. Every loop goes up a semitone
+// and gets faster. Sleigh bells all the way through, and random old-YouTube
+// interruptions (air horn, scratch, vine boom, slide whistle, boing, bonk,
+// giant bell, shouted nonsense) fire during the drops, with a zoom-punch.
 
 type Note = [midi: number, beats: number];
 type Tune = { melody: Note[]; roots: number[] };
@@ -30,13 +31,46 @@ const DECK_THE_HALLS: Tune = {
   roots: [36, 36, 43, 36, 36, 36, 43, 36, 43, 36, 38, 43, 36, 36, 41, 36],
 };
 
-const BASE_BPM = 150;
+const BASE_BPM = 175;
 const MAX_LEVEL = 5; // loops before the escalation resets
 
 const freq = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
-type Sfx = "airHorn" | "scratch" | "boom" | "bells" | "hoHoHo";
-const RANDOM_SFX: Sfx[] = ["airHorn", "scratch", "boom", "bells", "hoHoHo"];
+type Sfx =
+  | "airHorn"
+  | "scratch"
+  | "boom"
+  | "bells"
+  | "hoHoHo"
+  | "dong"
+  | "slideWhistle"
+  | "boing"
+  | "bonk"
+  | "shout";
+const RANDOM_SFX: Sfx[] = [
+  "airHorn",
+  "scratch",
+  "boom",
+  "bells",
+  "hoHoHo",
+  "dong",
+  "slideWhistle",
+  "boing",
+  "bonk",
+  "shout",
+  "shout",
+];
+
+// [text, pitch, rate] for the browser speech synth
+const SHOUTS: [string, number, number][] = [
+  ["Bruh", 0.1, 0.7],
+  ["Oof", 0.5, 1],
+  ["Merry Rizzmas", 1, 1.3],
+  ["Skibidi sleigh", 1.6, 1.4],
+  ["Ho ho ho", 2, 1.8],
+  ["Jingle bells, jingle bells", 2, 2],
+  ["Sheesh", 1.2, 0.6],
+];
 
 export class ChristmasMusic {
   private ctx: AudioContext | null = null;
@@ -46,7 +80,7 @@ export class ChristmasMusic {
   private timers: number[] = [];
   private loopTimer: number | null = null;
   private level = 0;
-  private volume = 0.4;
+  private volume = 0.35;
 
   get playing() {
     return this.loopTimer !== null;
@@ -98,30 +132,37 @@ export class ChristmasMusic {
 
   private scheduleLoop(at: number) {
     const tr = this.level;
-    const beat = 60 / (BASE_BPM * (1 + this.level * 0.04));
+    const beat = 60 / (BASE_BPM * (1 + this.level * 0.03));
     const bar = beat * 4;
     let t = at;
 
-    // Intro: record scratch jump-in, 4 bars of kicks
+    // Intro: record scratch jump-in, 2 bars of kicks + bells
     this.sfx("scratch", t);
     this.punch(t);
-    for (let i = 0; i < 16; i++) this.kick(t + i * beat, freq(36 + tr));
-    t += 4 * bar;
+    for (let i = 0; i < 8; i++) {
+      this.kick(t + i * beat, freq(36 + tr));
+      this.shake(t + (i + 0.5) * beat, 0.6);
+    }
+    t += 2 * bar;
 
     // Drop 1
     this.sfx("airHorn", t);
+    this.sfx("bells", t);
     this.punch(t);
     t = this.drop(JINGLE_BELLS, t, beat, tr);
 
-    // Build + HO HO HO
+    // Tape stop, HO HO HO, one-bar build
+    this.tapeStop(t);
+    this.sfx("hoHoHo", t);
     t = this.build(t, beat);
-    this.sfx("hoHoHo", t - bar);
 
-    // Drop 2
+    // Drop 2: the big DONG
+    this.dong(t);
     this.sfx("boom", t);
     this.sfx("bells", t);
     this.punch(t);
     t = this.drop(DECK_THE_HALLS, t, beat, tr);
+    this.sfx("shout", t - bar);
 
     this.level = (this.level + 1) % MAX_LEVEL;
     const delayMs = Math.max(0, (t - this.ctx!.currentTime - 0.5) * 1000);
@@ -141,10 +182,13 @@ export class ChristmasMusic {
         this.kick(on, freq(root + tr));
         this.reverseBass(on + beat / 2, freq(root + 12 + tr), beat / 2);
         this.hat(on + beat / 2);
+        this.shake(on + beat / 2, 0.7);
+        this.shake(on + beat * 0.75, 0.35);
         if (i % 2 === 1) this.clap(on);
       }
-      // Random old-YouTube interruption at the top of some 4-bar phrases
-      if (b > 0 && b % 4 === 0 && Math.random() < 0.6) {
+      this.shake(b0, 1);
+      // Random old-YouTube interruption on most 2-bar phrases
+      if (b > 0 && b % 2 === 0 && Math.random() < 0.75) {
         const pick = RANDOM_SFX[Math.floor(Math.random() * RANDOM_SFX.length)];
         this.sfx(pick, b0);
         this.punch(b0);
@@ -154,17 +198,11 @@ export class ChristmasMusic {
   }
 
   private build(start: number, beat: number) {
-    // 4 bars: snare roll speeding up (8ths, 8ths, 16ths, 32nds) + riser
-    const steps = [0.5, 0.5, 0.25, 0.125];
-    let t = start;
-    steps.forEach((step, barIdx) => {
-      for (let x = 0; x < 4; x += step) {
-        this.clap(t + x * beat, 0.3 + barIdx * 0.2);
-      }
-      t += 4 * beat;
-    });
-    this.riser(start, t - start);
-    return t;
+    // One bar: 16th then 32nd snare roll + riser
+    for (let x = 0; x < 2; x += 0.25) this.clap(start + x * beat, 0.4);
+    for (let x = 2; x < 4; x += 0.125) this.clap(start + x * beat, 0.7);
+    this.riser(start, 4 * beat);
+    return start + 4 * beat;
   }
 
   // ---------- instruments ----------
@@ -290,7 +328,141 @@ export class ChristmasMusic {
     if (kind === "scratch") this.scratch(t);
     if (kind === "boom") this.boom(t);
     if (kind === "bells") this.sleighBells(t);
-    if (kind === "hoHoHo") this.hoHoHo(t);
+    if (kind === "hoHoHo") this.say(t, "Ho! Ho! Ho!", 0.2, 0.8);
+    if (kind === "dong") this.dong(t);
+    if (kind === "slideWhistle") this.slideWhistle(t);
+    if (kind === "boing") this.boing(t);
+    if (kind === "bonk") this.bonk(t);
+    if (kind === "shout") {
+      const [text, pitch, rate] = SHOUTS[Math.floor(Math.random() * SHOUTS.length)];
+      this.say(t, text, pitch, rate);
+    }
+  }
+
+  // Small jingle: a couple of tiny metallic hits, for constant bells
+  private shake(t: number, vol: number) {
+    const ctx = this.ctx!;
+    for (let k = 0; k < 2; k++) {
+      const t0 = t + k * 0.012;
+      const osc = ctx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.value = 4500 + Math.random() * 3000;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.05 * vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+      osc.connect(g).connect(this.out());
+      osc.start(t0);
+      osc.stop(t0 + 0.13);
+    }
+    this.noiseHit(t, "highpass", 9000, 0.1 * vol, 0.03);
+  }
+
+  // Huge church bell: inharmonic partials with a long ring
+  private dong(t: number) {
+    const ctx = this.ctx!;
+    const base = 98; // G2
+    const partials: [ratio: number, vol: number, decay: number][] = [
+      [0.5, 0.5, 6],
+      [1, 0.6, 5],
+      [1.19, 0.35, 4],
+      [1.56, 0.25, 3],
+      [2, 0.3, 3],
+      [2.51, 0.18, 2],
+      [2.66, 0.15, 2],
+      [3.01, 0.12, 1.5],
+      [4.1, 0.08, 1],
+    ];
+    const out = ctx.createGain();
+    out.gain.value = 0.9;
+    out.connect(this.out());
+    for (const [ratio, vol, decay] of partials) {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = base * ratio;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      osc.connect(g).connect(out);
+      osc.start(t);
+      osc.stop(t + decay + 0.05);
+    }
+    this.noiseHit(t, "bandpass", 2500, 0.5, 0.06); // the clang of the strike
+  }
+
+  private slideWhistle(t: number) {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(500, t);
+    osc.frequency.exponentialRampToValueAtTime(2200, t + 0.35);
+    osc.frequency.exponentialRampToValueAtTime(400, t + 0.8);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.05);
+    g.gain.setValueAtTime(0.35, t + 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+    osc.connect(g).connect(this.out());
+    osc.start(t);
+    osc.stop(t + 0.9);
+  }
+
+  private boing(t: number) {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(180, t);
+    osc.frequency.exponentialRampToValueAtTime(420, t + 0.6);
+    const lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    lfo.frequency.setValueAtTime(30, t);
+    lfo.frequency.linearRampToValueAtTime(8, t + 0.6);
+    depth.gain.setValueAtTime(120, t);
+    depth.gain.exponentialRampToValueAtTime(5, t + 0.6);
+    lfo.connect(depth).connect(osc.frequency);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+    osc.connect(g).connect(this.out());
+    osc.start(t);
+    lfo.start(t);
+    osc.stop(t + 0.7);
+    lfo.stop(t + 0.7);
+  }
+
+  private bonk(t: number) {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(900, t);
+    osc.frequency.exponentialRampToValueAtTime(160, t + 0.08);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.8, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    osc.connect(g).connect(this.out());
+    osc.start(t);
+    osc.stop(t + 0.3);
+    this.noiseHit(t, "bandpass", 700, 0.6, 0.05);
+  }
+
+  // Everything winds down like a record being stopped
+  private tapeStop(t: number) {
+    const ctx = this.ctx!;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.35, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = this.dist;
+    shaper.connect(g).connect(this.out());
+    for (const f of [262, 330, 392]) {
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f / 12, t + 0.7);
+      osc.connect(shaper);
+      osc.start(t);
+      osc.stop(t + 0.72);
+    }
   }
 
   // MLG air horn: BWAA-BWA-BWAAAA
@@ -381,14 +553,14 @@ export class ChristmasMusic {
     }
   }
 
-  // Deep-voiced "HO HO HO" via the browser's speech synth, timed to `t`
-  private hoHoHo(t: number) {
+  // Shouted words via the browser's speech synth, timed to `t`
+  private say(t: number, text: string, pitch: number, rate: number) {
     if (!("speechSynthesis" in window)) return;
     this.at(t, () => {
-      const u = new SpeechSynthesisUtterance("Ho! Ho! Ho!");
-      u.pitch = 0.2;
-      u.rate = 0.8;
-      u.volume = 1;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.pitch = pitch;
+      u.rate = rate;
       window.speechSynthesis.speak(u);
     });
   }
