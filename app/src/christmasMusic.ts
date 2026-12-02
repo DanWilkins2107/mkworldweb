@@ -434,3 +434,14 @@ export class ChristmasMusic {
 }
 
 export const christmasMusic = new ChristmasMusic();
+
+// Browsers block audio until the user interacts with the page, so the music
+// starts on the first tap, click or keypress anywhere.
+export function startMusicOnFirstInteraction() {
+  const events = ["pointerdown", "touchend", "keydown", "click"] as const;
+  const begin = () => {
+    events.forEach((e) => window.removeEventListener(e, begin, true));
+    christmasMusic.start();
+  };
+  events.forEach((e) => window.addEventListener(e, begin, true));
+}

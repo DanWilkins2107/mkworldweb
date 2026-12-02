@@ -212,38 +212,7 @@ body .tournament-week-label::after {
   }
 }
 
-/* Music toggle, top-right under the fairy lights */
-.music-toggle {
-  position: fixed;
-  top: 34px;
-  right: 14px;
-  z-index: 50;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 3px solid #fff;
-  background: linear-gradient(180deg, #2fbf5f 0%, var(--xmas-green) 60%, var(--xmas-green-dark) 100%);
-  box-shadow:
-    0 0 0 3px var(--stroke),
-    0 4px 0 var(--xmas-green-dark),
-    0 8px 14px rgba(13, 27, 42, 0.3);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-@media (max-width: 540px) {
-  .music-toggle {
-    top: auto;
-    bottom: 52px;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .music-toggle[aria-pressed="true"] {
-    animation: xmas-bop 0.4s ease-in-out infinite alternate;
-  }
-
   /* Old-YouTube zoom-in jump cut, triggered by the music's sound effects.
      Modals are skipped so a transformed ancestor doesn't shift them. */
   html.xmas-punch #root > :not(.modal-backdrop) {
@@ -260,14 +229,5 @@ body .tournament-week-label::after {
   }
   100% {
     transform: scale(1);
-  }
-}
-
-@keyframes xmas-bop {
-  from {
-    transform: rotate(-8deg) scale(1);
-  }
-  to {
-    transform: rotate(8deg) scale(1.08);
   }
 }

@@ -3,11 +3,12 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import './christmas.css'
 import App from './App.tsx'
-import { MusicToggle } from './components/MusicToggle'
+import { startMusicOnFirstInteraction } from './christmasMusic'
+
+startMusicOnFirstInteraction()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
-    <MusicToggle />
   </StrictMode>,
 )
